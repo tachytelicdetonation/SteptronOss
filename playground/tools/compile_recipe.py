@@ -11,6 +11,9 @@ class CompliableDatasetsConfig(SFTDatasetsConfig):
     def get_recipe(self) -> DataRecipe:
         pass
 
+    def get_sample_meta_extractor(self):
+        return lambda x: len(x["tokens"])
+
     def get_dataset(self, filelist, template):
         from steptronoss.data.datasets.stepchat_dataset import StepChatJsonDataset
 
@@ -35,7 +38,7 @@ class CompliableDatasetsConfig(SFTDatasetsConfig):
         template = self.get_template()
         dataset = self.get_dataset(domain_files, template)
 
-        return compile_dataset(dataset, save_path, sample_meta_extractor=lambda x: len(x["tokens"]))
+        return compile_dataset(dataset, save_path, sample_meta_extractor=self.get_sample_meta_extractor())
 
     def compile(self, compile_path) -> str:
         """Compile self.src_data_cfg to a compiled recipe. The recipe will be saved as a python file."""
