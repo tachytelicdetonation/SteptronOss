@@ -269,6 +269,13 @@ Improve pass:
 
 ## 8. Optimization Guidance
 
+### SDFT Priors
+
+- `steptronoss/exp/sdft.py` is the on-policy self-distillation path for learning from demonstrations. Keep `trainer_cfg.kl_mode` explicit: the arXiv paper describes reverse KL, but the released upstream reference repo currently defaults to forward KL.
+- The current OSS SDFT trainer reuses `PackedModel` for both the student and EMA teacher, supports TP/PP, and intentionally rejects `context_parallel_size > 1`; CP support will need custom sequence/logit gathering in rollout and loss code before changing model configs.
+- To mirror the released SDFT training recipe more closely, prefer fixed `trainer_cfg.max_prompt_tokens` / `max_completion_tokens` budgets, apply rollout `temperature` inside the KL computation, and keep the heuristic prefix skip explicit (`num_loss_tokens_to_skip=3` in the upstream entrypoint).
+- `SelfDistillationTemplate` assumes each dialog’s final assistant span is the demonstration to distill from: the student context is all messages through the last user turn, and every message after that user turn is folded into the teacher-side demonstration payload.
+
 ### Muon
 
 - Use `MuonConfig.mark_muon_params(model)` before grouping
