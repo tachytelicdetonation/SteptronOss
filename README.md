@@ -18,6 +18,7 @@
 
 - Launch guide (EN): `docs/LAUNCH_EXPERIMENTS.md`
 - Launch guide (ZH): `docs/LAUNCH_EXPERIMENTS_ZH.md`
+- Remote DiPO workflow: `docs/REMOTE_DIPO_WORKFLOW.md`
 - SFT data prep (ZH): `docs/SFT_DATA_PREPARATION.md`
 - SFT data prep (EN): `docs/SFT_DATA_PREPARATION_EN.md`
 - API modules: `docs/MODULES.md`
@@ -62,6 +63,31 @@ uv run tools/mp_run.py playground/rlvr/qwen3_1p5b_rlvr_math.py profiler_cfg.timi
 ```
 
 See the docs section above for detailed launch guides.
+
+### Remote GPU DiPO Workflow
+
+Use the remote SSH + rsync loop when you want a cheap end-to-end DiPO validation on a Linux GPU box before scaling up.
+
+- Smoke-test default: `Qwen/Qwen3-1.7B-Base`
+- Paper-aligned follow-up target: `Qwen/Qwen3-4B-Base`
+- Full runbook: `docs/REMOTE_DIPO_WORKFLOW.md`
+
+Minimal happy path:
+
+```bash
+export REMOTE_HOST=your-host
+export REMOTE_USER=your-user
+export REMOTE_ROOT=/data/steptronoss-remote
+export REMOTE_PYTHON=/usr/bin/python3
+export STEPTRON_RUN_NAME=qwen3-1p7b-dipo-smoke
+export STEPTRON_MODEL_ID=Qwen/Qwen3-1.7B-Base
+
+tools/remote/bootstrap_host.sh
+tools/remote/sync_repo.sh
+tools/remote/run_exp.sh baseline
+tools/remote/run_exp.sh dipo
+tools/remote/fetch_artifacts.sh
+```
 
 ### Generate Multi-Node Launch Scripts
 

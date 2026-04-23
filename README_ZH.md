@@ -17,6 +17,7 @@ StepTronOSS 是一个面向大规模语言模型训练的轻量化框架，强�
 
 - 启动指南（EN）：`docs/LAUNCH_EXPERIMENTS.md`
 - 启动指南（ZH）：`docs/LAUNCH_EXPERIMENTS_ZH.md`
+- 远程 DiPO 工作流：`docs/REMOTE_DIPO_WORKFLOW.md`
 - SFT 数据准备（ZH）：`docs/SFT_DATA_PREPARATION.md`
 - SFT 数据准备（EN）：`docs/SFT_DATA_PREPARATION_EN.md`
 - API 模块：`docs/MODULES.md`
@@ -61,6 +62,31 @@ uv run tools/mp_run.py playground/rlvr/qwen3_1p5b_rlvr_math.py profiler_cfg.timi
 ```
 
 更详细的启动说明请参考上方文档链接。
+
+### 远程 GPU DiPO 工作流
+
+当你想先在便宜的 Linux GPU 机器上做一次端到端 DiPO 验证，再决定是否扩大实验规模时，使用这套 SSH + rsync 流程。
+
+- 烟雾测试默认模型：`Qwen/Qwen3-1.7B-Base`
+- 论文对齐的下一步目标：`Qwen/Qwen3-4B-Base`
+- 完整操作手册：`docs/REMOTE_DIPO_WORKFLOW.md`
+
+最小 happy path：
+
+```bash
+export REMOTE_HOST=your-host
+export REMOTE_USER=your-user
+export REMOTE_ROOT=/data/steptronoss-remote
+export REMOTE_PYTHON=/usr/bin/python3
+export STEPTRON_RUN_NAME=qwen3-1p7b-dipo-smoke
+export STEPTRON_MODEL_ID=Qwen/Qwen3-1.7B-Base
+
+tools/remote/bootstrap_host.sh
+tools/remote/sync_repo.sh
+tools/remote/run_exp.sh baseline
+tools/remote/run_exp.sh dipo
+tools/remote/fetch_artifacts.sh
+```
 
 ### 生成多机启动脚本
 

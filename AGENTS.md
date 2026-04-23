@@ -155,6 +155,8 @@ Improve pass:
   - make sure `sanity_check()` passes
   - run `mypy <exp.py>`
 - If experiment B is derived from experiment A, use `cfshow` diff to verify changes.
+- Portable remote RLVR smoke tests now live under `playground/rlvr/qwen3_1p7b_rlvr_math_portable.py` and `tools/remote/*.sh`; the intended first target is a single-node 2-GPU box with trainer on GPU 0, generator on GPU 1, and CPU router.
+- `tools/remote/sync_repo.sh` excludes `.git` from rsync and writes source provenance into `repo/.context/remote_sync_metadata.json`, so remote run summaries should read that metadata instead of assuming a full remote git checkout.
 
 ### Pretrain config notes
 
@@ -252,6 +254,10 @@ Improve pass:
 
 - `TrainableItem` should not pickle / serialize tokenizer instances; drop them in `__getstate__`
 - `model_name` often includes `exp_id`; persist a template like `deployed-model-{EXP_ID}` so resume survives `exp_id` changes
+- The paper-faithful DiPO path now lives separately under `steptronoss/exp/dipo.py` and `steptronoss/core/trainers/dipo_trainer.py`; keep future DiPO work actor-only and do not bolt it back into PPO+critic.
+- Portable remote `Qwen3-1.7B` smoke tests on 24 GB cards should stay on the actor-only DiPO stack: `playground/rlvr/qwen3_1p7b_rlvr_math_portable.py` now runs `baseline` as `trainer_cfg.alpha=0.0` and `dipo` as `trainer_cfg.alpha=1.0`, because the earlier PPO+critic portable shape OOMed during optimizer/master-param init on RTX 4090-class GPUs.
+- The portable CPU master-param path (`main_params_init_device="cpu"`) can legitimately return `grad_norm=None`; trainer-side logging and metrics must guard `None` instead of assuming CUDA-side grad norm instrumentation always exists.
+- DiPO grouping is prompt-centric: one trainable should emit exactly `group_size` trajectories for one prompt, and packing should preserve whole prompt-groups instead of splitting them across packs.
 - A temporary synthetic-latency harness was useful for proving that fully-async can outperform one-step-off in a balanced-base regime, but that experiment-only sleep code has been removed from the shared RLVR files. Keep future synthetic-latency instrumentation outside the main experiment code unless it is intended to stay.
 - In `steptronoss/core/generators/flow_controller_simulator.py`, `max_concurrent` now means real concurrent prompt progress for every strategy: simple strategies use it as a per-block infer slot cap, and `fully-async` advances every running prompt each tick up to that cap.
 - `steptronoss/core/generators/flow_controller_simulator.py` now applies `max_concurrent` consistently across strategies. For simple strategies, an explicit `max_concurrent` caps per-block infer concurrency; for `fully-async`, every running prompt advances each tick up to that concurrency cap (not the old single-prompt RR service bug).

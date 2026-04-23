@@ -45,6 +45,7 @@ cfshow playground/rlvr/qwen3_1p5b_rlvr_math.py
 
 ## Documentation
 - Start here: [LAUNCH_EXPERIMENTS](LAUNCH_EXPERIMENTS.md)
+- Remote DiPO workflow: [REMOTE_DIPO_WORKFLOW](REMOTE_DIPO_WORKFLOW.md)
 - Benchmark integration guide (EN): [BENCHMARK_INTEGRATION_GUIDE](BENCHMARK_INTEGRATION_GUIDE.md)
 - Benchmark 接入指南 (ZH): [BENCHMARK_INTEGRATION_GUIDE_ZH](BENCHMARK_INTEGRATION_GUIDE_ZH.md)
 - Launch guide (EN): [LAUNCH_EXPERIMENTS](LAUNCH_EXPERIMENTS.md)
@@ -58,6 +59,31 @@ cfshow playground/rlvr/qwen3_1p5b_rlvr_math.py
 - API modules: [MODULES](MODULES.md)
 - Triton 加速开发流程 (ZH): [TRITON_ACCELERATION_WORKFLOW_ZH](TRITON_ACCELERATION_WORKFLOW_ZH.md)
 - Triton acceleration workflow (EN): [TRITON_ACCELERATION_WORKFLOW](TRITON_ACCELERATION_WORKFLOW.md)
+
+## Remote GPU DiPO Workflow
+
+Use the SSH + rsync runbook when you want a portable baseline-vs-DiPO smoke test on a remote Linux GPU host.
+
+- Smoke-test default: `Qwen/Qwen3-1.7B-Base`
+- Paper-aligned follow-up target: `Qwen/Qwen3-4B-Base`
+- Runbook: [REMOTE_DIPO_WORKFLOW](REMOTE_DIPO_WORKFLOW.md)
+
+Minimal happy path:
+
+```bash
+export REMOTE_HOST=your-host
+export REMOTE_USER=your-user
+export REMOTE_ROOT=/data/steptronoss-remote
+export REMOTE_PYTHON=/usr/bin/python3
+export STEPTRON_RUN_NAME=qwen3-1p7b-dipo-smoke
+export STEPTRON_MODEL_ID=Qwen/Qwen3-1.7B-Base
+
+tools/remote/bootstrap_host.sh
+tools/remote/sync_repo.sh
+tools/remote/run_exp.sh baseline
+tools/remote/run_exp.sh dipo
+tools/remote/fetch_artifacts.sh
+```
 
 ## Optimization Kernels
 Install optional kernels when needed:

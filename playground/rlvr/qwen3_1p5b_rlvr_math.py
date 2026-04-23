@@ -230,7 +230,7 @@ class RLVRTrainerConfig(PPOLikeTrainerConfig):
             if resp_values.numel() == 0:
                 continue
             rewards = torch.zeros_like(resp_values)
-            rewards[-1] = sample.raw_reward
+            rewards[-1] = self.get_training_reward(sample)
             adv, ret = compute_gae(
                 resp_values[None],
                 rewards[None],

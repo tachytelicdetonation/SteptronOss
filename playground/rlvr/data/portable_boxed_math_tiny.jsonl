@@ -1,0 +1,12 @@
+{"id":"sum_01","prompt":"Compute 7 + 5.","answer":"12"}
+{"id":"sum_02","prompt":"Compute 19 + 24.","answer":"43"}
+{"id":"diff_01","prompt":"Compute 41 - 17.","answer":"24"}
+{"id":"prod_01","prompt":"Compute 9 \\times 6.","answer":"54"}
+{"id":"prod_02","prompt":"Compute 12 \\times 8.","answer":"96"}
+{"id":"pow_01","prompt":"Compute 2^5.","answer":"32"}
+{"id":"mod_01","prompt":"What is the remainder when 2^{10} is divided by 7?","answer":"2"}
+{"id":"eq_01","prompt":"Solve for x: 3x - 5 = 19.","answer":"8"}
+{"id":"eq_02","prompt":"Solve for x: 4x + 7 = 31.","answer":"6"}
+{"id":"prime_01","prompt":"What is the next prime number after 113?","answer":"127"}
+{"id":"lcm_01","prompt":"What is the least common multiple of 6 and 8?","answer":"24"}
+{"id":"sq_diff_01","prompt":"Compute 17^2 - 16^2.","answer":"33"}

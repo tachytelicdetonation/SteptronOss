@@ -65,6 +65,14 @@ class EnvTrajectory(DataClass):
 
     raw_reward: float = None
 
+    has_rollout_logprobs: bool = False
+
+    perplexity: float | None = None
+
+    dipo_reallocated_reward: float | None = None
+
+    train_reward: float | None = None
+
     @property
     def can_be_trained(self):
 
@@ -89,6 +97,32 @@ class PPOSample(EnvTrajectory):
     # for model forward
     input_ids: torch.LongTensor = None
     labels: torch.LongTensor = None
+
+
+class DiPOConfig(Config):
+    enabled: bool = False
+    """Enable DiPO reward reallocation before PPO/GAE."""
+
+    queue_num_batches: int = 2
+    """Number of recent rollout batches cached in the PSD queue."""
+
+    min_queue_size: int = 32
+    """Minimum cached rollout count before solving for a PSD threshold."""
+
+    confidence_z: float = 1.96
+    """Wald confidence interval z-score used by PSD advantage judgment."""
+
+    reward_mix_alpha: float = 1.0
+    """Interpolation between raw rewards and DiPO reallocated rewards."""
+
+    positive_reward: float = 1.0
+    """Reward value treated as a correct sample for DiPO grouping."""
+
+    negative_reward: float = 0.0
+    """Reward value treated as an incorrect sample for DiPO grouping."""
+
+    reward_epsilon: float = 1e-6
+    """Tolerance when matching rewards against the binary endpoints."""
 
 
 class PackedPPOSamples(DataClass):
@@ -212,6 +246,21 @@ class PPOMetricConfig(MetricConfig):
     """Max of reward scores among ALL samples."""
     reward_min = Metric().min("time").min("dp")
     """Min of reward scores among ALL samples."""
+
+    dipo_threshold = Metric().mean("time")
+    """Current DiPO PSD threshold when reward reallocation is enabled."""
+
+    dipo_queue_size = Metric().mean("time")
+    """Number of cached PPL/reward pairs in the DiPO queue."""
+
+    dipo_candidate_count = Metric().mean("time")
+    """Number of PSD threshold candidates that passed advantage judgment."""
+
+    dipo_reallocated_groups = Metric(is_group=True).mean("time").sum("world")
+    """Number of DiPO-reallocated groups split by hard/easy quadrant."""
+
+    dipo_reallocated_samples = Metric().mean("time").sum("world")
+    """Number of samples whose reward changed under DiPO in the rollout batch."""
 
     correctness = PercentageMetric().sum("world")
     """Percentage of all_correct/all_fail/some_correct prompts."""
@@ -510,6 +559,9 @@ class PPOLikeTrainerConfig(TrainerConfig):
     flow_cfg: FlowControllerConfig = FlowControllerConfig
     """Flow controller config for rollout collection."""
 
+    dipo_cfg: DiPOConfig = DiPOConfig
+    """Optional DiPO reward shaping config for rollout batches."""
+
     def get_trainer_cls(self) -> type:
         from steptronoss.core.trainers.ppo_trainer import PPOTrainer
 
@@ -664,6 +716,11 @@ class PPOLikeTrainerConfig(TrainerConfig):
             data = recur_to(data, "cuda")
 
         return data
+
+    def get_training_reward(self, sample: PPOSample) -> float:
+        if sample.train_reward is not None:
+            return float(sample.train_reward)
+        return float(sample.raw_reward)
 
     def get_advantage_and_returns(
         self, ragged_samples: PackedPPOSamples, ragged_values: torch.Tensor

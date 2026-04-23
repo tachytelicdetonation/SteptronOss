@@ -42,6 +42,10 @@ class GradientManagerConfig(Config):
     params_dtype: torch.dtype = Ref("..model_cfg.params_dtype")
 
     use_distributed_optimizer: bool = True
+    """Use the ZeRO-1-style optimizer wrapper instead of local fp32 accumulation."""
+
+    main_params_init_device: str = "cuda"
+    """Device used when creating fp32 master parameters for mixed-precision optimization."""
 
     clip_grad: float = 1.0
     log_detailed_grad_norms: bool = Ref("..trainer_cfg.log_detailed_grad_norms")

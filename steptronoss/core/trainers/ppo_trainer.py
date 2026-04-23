@@ -36,6 +36,7 @@ from steptronoss.utils import (
     sync_point,
     try_save,
 )
+from steptronoss.utils.dipo import DiPOState, apply_reward_reallocation, compute_perplexity, update_threshold
 from steptronoss.utils.general import list_split
 from steptronoss.utils.logger import setup_logger
 from steptronoss.utils.memory_tracker import CMT
@@ -83,6 +84,7 @@ class PPOTrainer(BaseTrainer):
         self.start_iteration = 0
         self.actor_iteration = 0
         self.critic_iteration = 0
+        self.dipo_state = DiPOState()
 
         self.ppo_cfg = self.exp.trainer_cfg
 
@@ -188,8 +190,10 @@ class PPOTrainer(BaseTrainer):
             sample.trajectory = torch.tensor(sample.trajectory, dtype=torch.long)
             if sample.logprobs is not None:
                 sample.logprobs = torch.tensor(sample.logprobs, dtype=torch.float32)
+                sample.has_rollout_logprobs = True
             else:
                 sample.logprobs = torch.zeros(sum(sample.is_gen_mask), dtype=torch.float16)
+                sample.has_rollout_logprobs = False
             sample.is_gen_mask = torch.tensor(sample.is_gen_mask, dtype=torch.bool)
             if sample.meta is None:
                 sample.meta = {}
@@ -210,6 +214,56 @@ class PPOTrainer(BaseTrainer):
 
         all_samples = broadcast_tensors(all_samples, src_rank=0, group=None)
         return all_samples
+
+    def apply_dipo_reward_shaping(self, all_samples: list[PPOSample]):
+        dipo_cfg = self.ppo_cfg.dipo_cfg
+        if not dipo_cfg.enabled:
+            return
+
+        for sample in all_samples:
+            sample.perplexity = None
+            if sample.has_rollout_logprobs:
+                sample.perplexity = compute_perplexity(sample.logprobs)
+
+        batch_entries = []
+        for sample in all_samples:
+            if sample.perplexity is None:
+                continue
+            reward = float(sample.raw_reward)
+            if abs(reward - dipo_cfg.positive_reward) <= dipo_cfg.reward_epsilon:
+                batch_entries.append((float(sample.perplexity), 1))
+            elif abs(reward - dipo_cfg.negative_reward) <= dipo_cfg.reward_epsilon:
+                batch_entries.append((float(sample.perplexity), 0))
+
+        threshold_stats = update_threshold(
+            self.dipo_state,
+            batch_entries,
+            queue_num_batches=dipo_cfg.queue_num_batches,
+            min_queue_size=dipo_cfg.min_queue_size,
+            confidence_z=dipo_cfg.confidence_z,
+        )
+        reallocation_stats = apply_reward_reallocation(
+            all_samples,
+            threshold=self.dipo_state.threshold,
+            reward_mix_alpha=dipo_cfg.reward_mix_alpha,
+            positive_reward=dipo_cfg.positive_reward,
+            negative_reward=dipo_cfg.negative_reward,
+            reward_epsilon=dipo_cfg.reward_epsilon,
+        )
+
+        GlobalMetrics.dipo_queue_size.add(float(threshold_stats["queue_size"]))
+        GlobalMetrics.dipo_candidate_count.add(float(threshold_stats["candidate_count"]))
+        if threshold_stats["threshold"] is not None:
+            GlobalMetrics.dipo_threshold.add(float(threshold_stats["threshold"]))
+        GlobalMetrics.dipo_reallocated_samples.add(float(reallocation_stats["samples_reallocated"]))
+        GlobalMetrics.dipo_reallocated_groups.add(
+            float(reallocation_stats["hard_groups_reallocated"]),
+            subname="hard_in_exploitation",
+        )
+        GlobalMetrics.dipo_reallocated_groups.add(
+            float(reallocation_stats["easy_groups_reallocated"]),
+            subname="easy_in_exploration",
+        )
 
     def _group_samples(
         self, samples: list[PPOSample], max_seq_len=8192, divisable_by=1
@@ -444,6 +498,7 @@ class PPOTrainer(BaseTrainer):
         CMT.mark("after_generate_trajectory")
 
         self.ppo_cfg.log_generation_metrics(all_samples)
+        self.apply_dipo_reward_shaping(all_samples)
 
         self.ppo_cfg.log_reward_metrics(all_samples)
 
@@ -734,6 +789,8 @@ class PPOTrainer(BaseTrainer):
             state_dicts = self.load_checkpoint()
 
             self.start_iteration = state_dicts.get("iteration", -1) + 1
+            extra_info = state_dicts.get("extra_info", {})
+            self.dipo_state = DiPOState.from_state_dict(extra_info.get("dipo"))
             if PM.world_rank == 0:
                 dataloader = self.exp.data_cfg.build_dataloader()
                 prompt_stream = TrainerPromptStream(
@@ -840,5 +897,5 @@ class PPOTrainer(BaseTrainer):
             mark_latest=True,
             iteration=self.iteration,
             dataloader=self.flow_controller,
-            extra_info={"exp": self.exp.to_dict()},
+            extra_info={"exp": self.exp.to_dict(), "dipo": self.dipo_state.state_dict()},
         )

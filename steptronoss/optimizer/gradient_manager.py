@@ -28,7 +28,8 @@ class AccInFP32GradientManager(GradientManager):
         self.model_comm_group = PM.group_of("MP")
 
         (self.fp32_params, self.fp16_params, self.fp16_params_in_fp32) = self.replace_optimizer_with_fp32(
-            self.optimizer
+            self.optimizer,
+            init_device=self.cfg.main_params_init_device,
         )
 
     def zero_grad(self, set_to_none=True, **kwargs):
@@ -89,6 +90,7 @@ class AccInFP32GradientManager(GradientManager):
     @staticmethod
     def replace_optimizer_with_fp32(
         optimizer: torch.optim.Optimizer,
+        init_device: str = "cuda",
     ) -> tuple[list[SteptronParameter], list[SteptronParameter], list[SteptronParameter]]:
         fp32_params: list[SteptronParameter] = []
         fp16_params: list[SteptronParameter] = []
@@ -102,7 +104,10 @@ class AccInFP32GradientManager(GradientManager):
                 # bfloat16 params
                 if param.is_cuda and param.dtype == torch.bfloat16:
                     # Create a copy
-                    main_param = param.detach().clone().float()
+                    if init_device == "cpu":
+                        main_param = param.detach().to(device="cpu", dtype=torch.float32)
+                    else:
+                        main_param = param.detach().clone().float()
                     tensor_parallel.copy_tensor_model_parallel_attributes(main_param, param)
                     fp16_params.append(param)
                     fp16_params_in_fp32.append(main_param)
@@ -125,6 +130,9 @@ class AccInFP32GradientManager(GradientManager):
         return fp32_params, fp16_params, fp16_params_in_fp32
 
     def to_device(self, device, non_blocking=False):
+        if device == "cuda" and self.cfg.main_params_init_device == "cpu":
+            return
+
         for state in self.optimizer.state.values():
             for k, v in state.items():
                 if isinstance(v, torch.Tensor):
@@ -184,7 +192,7 @@ class AccInFP32GradientManager(GradientManager):
     def _copy_model_grads_to_fp32_params(self) -> None:
         # Copy float16/bfloat16 grads into main fp32 grads.
         for fp16_param, fp32_param in zip(self.fp16_params, self.fp16_params_in_fp32):
-            fp32_param.grad = fp16_param.main_grad.float()
+            fp32_param.grad = fp16_param.main_grad.to(device=fp32_param.device, dtype=torch.float32)
             fp16_param.grad = None
 
         # For fp32 grads, we need to reset the grads to main grad.
@@ -194,4 +202,4 @@ class AccInFP32GradientManager(GradientManager):
     def _copy_fp32_params_to_model_params(self) -> None:
         # Only needed for the float16 params.
         for fp16_param, fp32_param in zip(self.fp16_params, self.fp16_params_in_fp32):
-            fp16_param.data.copy_(fp32_param.data)
+            fp16_param.data.copy_(fp32_param.data.to(device=fp16_param.device, dtype=fp16_param.dtype))
