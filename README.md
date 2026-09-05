@@ -1,3 +1,22 @@
+# StepTronOSS experiments
+
+This is an experimental fork of
+[stepfun-ai/SteptronOss](https://github.com/stepfun-ai/SteptronOss). The underlying
+training framework belongs to its upstream authors. The additions here focus on
+self-distillation, actor-only DiPO training, and a portable remote GPU workflow.
+
+| Addition | Implementation or guide |
+| --- | --- |
+| Self-distillation trainer | [sdft_trainer.py](steptronoss/core/trainers/sdft_trainer.py) and [experiment configuration](steptronoss/exp/sdft.py) |
+| DiPO trainer | [Trainer guide](docs/DIPO_TRAINER.md) |
+| Remote GPU experiments | [Remote DiPO workflow](docs/REMOTE_DIPO_WORKFLOW.md) |
+
+These are experimental implementations. The presence of a trainer or launch
+configuration does not establish a reproduced paper result. Use the guides to
+inspect assumptions and validation steps before running a GPU experiment.
+
+## Upstream framework and setup
+
 <div align="center">
   <h1 style="margin: 0; border-bottom: none;"> <img src="assets/stepfun.svg" width="25" style="margin-right: 10px;"/>  StepTronOSS </h1>
 </div>
